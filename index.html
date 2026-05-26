@@ -29,6 +29,13 @@
 
     * { box-sizing: border-box; }
 
+    html,
+    body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
     body {
       margin: 0;
       background: #eef2f6;
@@ -49,8 +56,10 @@
 
     .app {
       width: min(1120px, 100%);
+      max-width: 100%;
       margin: 0 auto;
       padding: 14px;
+      overflow-x: hidden;
     }
 
     .shell {
@@ -59,6 +68,17 @@
       border-radius: 8px;
       box-shadow: var(--shadow);
       padding: 14px;
+      display: grid;
+      gap: 14px;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    #appMain {
+      min-width: 0;
+      max-width: 100%;
       display: grid;
       gap: 14px;
     }
@@ -282,11 +302,17 @@
     }
 
     .student-strip {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
       display: flex;
       gap: 10px;
       overflow-x: auto;
+      overflow-y: hidden;
       padding: 8px 2px 12px;
       scroll-snap-type: x proximity;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
     }
 
     .student-chip {
@@ -330,6 +356,9 @@
       display: grid;
       gap: 14px;
       background: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%);
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
     }
 
     .student-head {
@@ -394,12 +423,16 @@
       padding: 16px;
       display: grid;
       gap: 12px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
     }
 
     .score-row {
       display: grid;
       grid-template-columns: repeat(6, minmax(44px, 1fr));
       gap: 10px;
+      min-width: 0;
     }
 
     .point-btn {
@@ -430,6 +463,8 @@
       grid-template-columns: minmax(0, 1fr) minmax(0, 240px) auto;
       gap: 10px;
       align-items: end;
+      min-width: 0;
+      max-width: 100%;
     }
 
     .field {
@@ -497,6 +532,9 @@
       border-radius: 0 0 8px 8px;
       padding: 12px;
       min-height: 220px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
     }
 
     .record-list {
@@ -789,6 +827,12 @@
       display: none !important;
     }
 
+    @media (max-width: 1180px) {
+      .score-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
     @media (max-width: 820px) {
       .app { padding: 8px; }
       .shell { padding: 10px; }
@@ -801,6 +845,7 @@
       .student-head { grid-template-columns: 1fr; }
       .total { width: 100%; min-width: 0; }
       .score-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .score-picker { padding: 10px; }
       .record-form,
       .share-tools,
       .manage-tools { grid-template-columns: 1fr; }
@@ -1352,7 +1397,7 @@
         });
       });
 
-      els.studentCard.querySelector("#recordForm").addEventListener("submit", event => {
+      els.studentCard.querySelector("#recordForm").addEventListener("submit", async event => {
         event.preventDefault();
         const reason = els.studentCard.querySelector("#reasonInput").value.trim();
         const happenedAt = els.studentCard.querySelector("#timeInput").value;
@@ -1373,6 +1418,9 @@
         });
         persist();
         render();
+        if (currentUser) {
+          await saveCloudNow("记录已保存并同步到云端");
+        }
       });
     }
 
