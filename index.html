@@ -789,15 +789,67 @@
       justify-content: space-between;
       gap: 10px;
       padding: 4px 2px;
+      flex-wrap: wrap;
     }
 
-    .roster-head strong {
+    .roster-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .roster-title strong {
       font-size: 16px;
     }
 
     .roster-head span {
       color: var(--muted);
       font-size: 13px;
+    }
+
+    .roster-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tool-square {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+    }
+
+    .tool-square.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-weak);
+    }
+
+    .sort-select {
+      height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 0 8px;
+      outline: none;
+    }
+
+    .batch-tools {
+      display: none;
+      width: 100%;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .batch-tools.active {
+      display: grid;
     }
 
     .manage-status {
@@ -815,11 +867,15 @@
       border: 1px solid var(--line);
       border-radius: 8px;
       background: #fff;
-      padding: 8px;
+      padding: 10px;
       display: grid;
-      grid-template-columns: 34px minmax(0, 1fr) auto;
-      gap: 8px;
+      grid-template-columns: 36px minmax(110px, .75fr) minmax(160px, 1.25fr);
+      gap: 10px;
       align-items: center;
+    }
+
+    .manage-row.selecting {
+      grid-template-columns: 36px 28px minmax(100px, .75fr) minmax(150px, 1.25fr);
     }
 
     .row-index {
@@ -850,14 +906,69 @@
       box-shadow: 0 0 0 3px rgba(21, 112, 239, .13);
     }
 
-    .delete-student {
-      min-width: 72px;
-      height: 40px;
-      border-radius: 8px;
-      border: 1px solid #fecdca;
-      color: var(--bad);
-      background: #fff5f3;
-      padding: 0 12px;
+    .manage-check {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--accent);
+    }
+
+    .score-meter {
+      display: grid;
+      gap: 5px;
+    }
+
+    .meter-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .meter-value {
+      font-weight: 900;
+      color: var(--muted);
+    }
+
+    .meter-value.good { color: var(--good); }
+    .meter-value.bad { color: var(--bad); }
+
+    .meter-track {
+      position: relative;
+      height: 12px;
+      border-radius: 999px;
+      background: #edf2f7;
+      overflow: hidden;
+    }
+
+    .meter-track::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: rgba(102, 112, 133, .55);
+      transform: translateX(-1px);
+    }
+
+    .meter-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: var(--meter-width);
+      background: #98a2b3;
+    }
+
+    .meter-fill.positive {
+      background: var(--good);
+    }
+
+    .meter-fill.negative {
+      left: auto;
+      right: 50%;
+      background: var(--bad);
     }
 
     .hidden,
@@ -885,9 +996,14 @@
       .search { min-height: 60px; font-size: 19px; }
       .modal-head { padding: 14px 14px; }
       .modal-body { padding: 12px 14px 16px; }
-      .manage-row { grid-template-columns: 28px minmax(0, 1fr) auto; padding: 7px; }
+      .manage-row,
+      .manage-row.selecting { grid-template-columns: 28px minmax(0, 1fr); padding: 8px; }
+      .manage-row.selecting .manage-check { grid-column: 1; grid-row: 2; }
+      .manage-row.selecting input { grid-column: 2; grid-row: 1 / span 2; }
+      .score-meter { grid-column: 1 / -1; }
       .row-index { width: 28px; height: 32px; }
-      .delete-student { min-width: 58px; padding: 0 8px; }
+      .roster-tools { width: 100%; justify-content: space-between; }
+      .sort-select { flex: 1; }
     }
   </style>
 </head>
@@ -981,8 +1097,22 @@
           </div>
         </div>
         <div class="roster-head">
-          <strong>学生名单</strong>
-          <span id="studentCount">0 人</span>
+          <div class="roster-title">
+            <button class="tool-square" id="manageSelectBtn" type="button" title="批量选择">扳手</button>
+            <strong>学生名单</strong>
+            <span id="studentCount">0 人</span>
+          </div>
+          <div class="roster-tools">
+            <select class="sort-select" id="manageSortSelect" aria-label="排序">
+              <option value="name">按姓名字母</option>
+              <option value="scoreDesc">按分数递减</option>
+              <option value="scoreAsc">按分数递增</option>
+            </select>
+          </div>
+          <div class="batch-tools" id="batchTools">
+            <button class="btn" id="selectAllStudentsBtn" type="button">全选</button>
+            <button class="btn danger" id="deleteSelectedBtn" type="button">删除所选</button>
+          </div>
         </div>
         <div class="manage-status" id="manageStatus"></div>
         <div class="student-manage-list" id="studentTable"></div>
@@ -1024,6 +1154,9 @@
     let currentUser = null;
     let syncTimer = null;
     let isApplyingCloud = false;
+    let manageSelectMode = false;
+    let manageSortMode = "name";
+    const selectedManageIds = new Set();
 
     const els = {
       shell: document.querySelector("#shell"),
@@ -1045,6 +1178,11 @@
       studentTable: document.querySelector("#studentTable"),
       studentCount: document.querySelector("#studentCount"),
       manageStatus: document.querySelector("#manageStatus"),
+      manageSelectBtn: document.querySelector("#manageSelectBtn"),
+      manageSortSelect: document.querySelector("#manageSortSelect"),
+      batchTools: document.querySelector("#batchTools"),
+      selectAllStudentsBtn: document.querySelector("#selectAllStudentsBtn"),
+      deleteSelectedBtn: document.querySelector("#deleteSelectedBtn"),
       resetBtn: document.querySelector("#resetBtn"),
       resetDialog: document.querySelector("#resetDialog"),
       confirmResetBtn: document.querySelector("#confirmResetBtn"),
@@ -1085,6 +1223,51 @@
       renderStudentTable();
       els.manageDialog.showModal();
       setTimeout(() => els.bulkNames.focus(), 60);
+    });
+
+    els.manageSelectBtn.addEventListener("click", () => {
+      manageSelectMode = !manageSelectMode;
+      selectedManageIds.clear();
+      resetDeleteSelectedButton();
+      renderStudentTable();
+    });
+
+    els.manageSortSelect.addEventListener("change", () => {
+      manageSortMode = els.manageSortSelect.value;
+      renderStudentTable();
+    });
+
+    els.selectAllStudentsBtn.addEventListener("click", () => {
+      const students = sortedManagedStudents();
+      const allSelected = students.length && students.every(student => selectedManageIds.has(student.id));
+      selectedManageIds.clear();
+      if (!allSelected) students.forEach(student => selectedManageIds.add(student.id));
+      resetDeleteSelectedButton();
+      renderStudentTable();
+    });
+
+    els.deleteSelectedBtn.addEventListener("click", event => {
+      const count = selectedManageIds.size;
+      if (!count) {
+        showManageStatus("请先选择要删除的学生");
+        return;
+      }
+      if (event.currentTarget.dataset.confirmed !== "yes") {
+        event.currentTarget.dataset.confirmed = "yes";
+        event.currentTarget.textContent = `确认删除 ${count} 人`;
+        showManageStatus("再次点击确认删除，删除后不可恢复");
+        return;
+      }
+      state.students = state.students.filter(student => !selectedManageIds.has(student.id));
+      state.records = state.records.filter(record => !selectedManageIds.has(record.studentId));
+      selectedId = state.students[0]?.id || "";
+      selectedManageIds.clear();
+      manageSelectMode = false;
+      resetDeleteSelectedButton();
+      persist();
+      render();
+      renderStudentTable();
+      showManageStatus(`已删除 ${count} 名学生`);
     });
 
     els.txtInput.addEventListener("change", async () => {
@@ -1542,19 +1725,43 @@
     function renderStudentTable() {
       els.studentTable.innerHTML = "";
       els.studentCount.textContent = `${state.students.length} 人`;
+      els.manageSelectBtn.classList.toggle("active", manageSelectMode);
+      els.batchTools.classList.toggle("active", manageSelectMode);
+      els.manageSortSelect.value = manageSortMode;
       if (!state.students.length) {
         els.studentTable.innerHTML = `<div class="empty">暂无学生，先在上方添加名单</div>`;
         return;
       }
-      state.students.forEach((student, index) => {
+      sortedManagedStudents().forEach((student, index) => {
+        const total = totalFor(student.id);
         const row = document.createElement("div");
-        row.className = "manage-row";
+        row.className = `manage-row${manageSelectMode ? " selecting" : ""}`;
         row.innerHTML = `
           <div class="row-index">${index + 1}</div>
+          ${manageSelectMode ? `<input class="manage-check" type="checkbox" aria-label="选择学生"${selectedManageIds.has(student.id) ? " checked" : ""}>` : ""}
           <input value="${escapeHtml(student.name)}" aria-label="姓名">
-          <button class="delete-student" type="button">删除</button>
+          <div class="score-meter">
+            <div class="meter-top">
+              <span>总分</span>
+              <span class="meter-value ${total > 0 ? "good" : total < 0 ? "bad" : ""}">${formatPoints(total)}</span>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill ${total > 0 ? "positive" : total < 0 ? "negative" : ""}" style="--meter-width:${meterWidth(total)}%"></div>
+            </div>
+          </div>
         `;
-        row.querySelector("input").addEventListener("change", event => {
+        if (manageSelectMode) {
+          row.querySelector(".manage-check").addEventListener("change", event => {
+            if (event.target.checked) {
+              selectedManageIds.add(student.id);
+            } else {
+              selectedManageIds.delete(student.id);
+            }
+            resetDeleteSelectedButton();
+            renderStudentTable();
+          });
+        }
+        row.querySelector('input[aria-label="姓名"]').addEventListener("change", event => {
           const nextName = event.target.value.trim();
           if (!nextName) {
             event.target.value = student.name;
@@ -1564,25 +1771,28 @@
           persist();
           render();
         });
-        row.querySelector("button").addEventListener("click", event => {
-          if (event.currentTarget.dataset.confirmed !== "yes") {
-            event.currentTarget.dataset.confirmed = "yes";
-            event.currentTarget.textContent = "确认";
-            setTimeout(() => {
-              event.currentTarget.dataset.confirmed = "";
-              event.currentTarget.textContent = "删除";
-            }, 2500);
-            return;
-          }
-          state.students = state.students.filter(item => item.id !== student.id);
-          state.records = state.records.filter(record => record.studentId !== student.id);
-          selectedId = state.students[0]?.id || "";
-          persist();
-          render();
-          renderStudentTable();
-        });
         els.studentTable.appendChild(row);
       });
+    }
+
+    function sortedManagedStudents() {
+      const students = state.students.slice();
+      if (manageSortMode === "scoreDesc") {
+        return students.sort((a, b) => totalFor(b.id) - totalFor(a.id) || a.name.localeCompare(b.name, "zh-Hans-CN"));
+      }
+      if (manageSortMode === "scoreAsc") {
+        return students.sort((a, b) => totalFor(a.id) - totalFor(b.id) || a.name.localeCompare(b.name, "zh-Hans-CN"));
+      }
+      return students.sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN"));
+    }
+
+    function meterWidth(total) {
+      return Math.min(50, Math.abs(Number(total) || 0) * 2.5);
+    }
+
+    function resetDeleteSelectedButton() {
+      els.deleteSelectedBtn.dataset.confirmed = "";
+      els.deleteSelectedBtn.textContent = selectedManageIds.size ? `删除所选 ${selectedManageIds.size}` : "删除所选";
     }
 
     function showManageStatus(text) {
