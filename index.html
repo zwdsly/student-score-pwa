@@ -63,6 +63,60 @@
       gap: 14px;
     }
 
+    .cloud-panel {
+      border: 1px solid #b2ddff;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #f5fbff 0%, #ffffff 100%);
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .cloud-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .cloud-title {
+      font-weight: 900;
+      color: var(--accent);
+    }
+
+    .cloud-status {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .auth-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .auth-grid input {
+      min-width: 0;
+      height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0 10px;
+      outline: none;
+    }
+
+    .auth-grid input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(21, 112, 239, .13);
+    }
+
+    .cloud-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .top-actions {
       display: flex;
       gap: 10px;
@@ -648,6 +702,7 @@
     @media (max-width: 820px) {
       .app { padding: 8px; }
       .shell { padding: 10px; }
+      .auth-grid { grid-template-columns: 1fr; }
       .top-actions { display: grid; grid-template-columns: repeat(3, 1fr); }
       .btn { padding: 0 8px; min-width: 0; }
       .student-head { grid-template-columns: 1fr; }
@@ -669,6 +724,26 @@
 <body>
   <div class="app">
     <div class="shell">
+      <section class="cloud-panel">
+        <div class="cloud-head">
+          <div>
+            <div class="cloud-title">云端账号</div>
+            <div class="cloud-status" id="cloudStatus">未登录时数据只保存在当前设备</div>
+          </div>
+          <div class="cloud-actions hidden" id="cloudActions">
+            <button class="btn" id="pullCloudBtn" type="button">从云端读取</button>
+            <button class="btn" id="pushCloudBtn" type="button">上传到云端</button>
+            <button class="btn danger" id="logoutBtn" type="button">退出</button>
+          </div>
+        </div>
+        <div class="auth-grid" id="authGrid">
+          <input id="emailInput" type="email" placeholder="邮箱">
+          <input id="passwordInput" type="password" placeholder="密码，至少 6 位">
+          <button class="btn primary" id="loginBtn" type="button">登录</button>
+          <button class="btn" id="signupBtn" type="button">注册</button>
+        </div>
+      </section>
+
       <div class="top-actions">
         <button class="btn primary" id="manageBtn">管理学生</button>
         <label class="btn file-btn">导入
@@ -764,7 +839,11 @@
     </form>
   </dialog>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
+    const supabaseUrl = "https://lxfsajiwbssyfpkbxhra.supabase.co";
+    const supabaseKey = "sb_publishable_uwNq8b-qchnQQj-U3uTQ4g_hblXhDst";
+    const supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey);
     const storeKey = "student-score-manager-v2";
     const negativePoints = [-1, -2, -3, -4, -5, -10];
     const positivePoints = [1, 2, 3, 4, 5, 10];
@@ -772,8 +851,21 @@
     let selectedId = state.students[0]?.id || "";
     let selectedPoints = -1;
     let activeTab = "logs";
+    let currentUser = null;
+    let syncTimer = null;
+    let isApplyingCloud = false;
 
     const els = {
+      cloudStatus: document.querySelector("#cloudStatus"),
+      authGrid: document.querySelector("#authGrid"),
+      cloudActions: document.querySelector("#cloudActions"),
+      emailInput: document.querySelector("#emailInput"),
+      passwordInput: document.querySelector("#passwordInput"),
+      loginBtn: document.querySelector("#loginBtn"),
+      signupBtn: document.querySelector("#signupBtn"),
+      logoutBtn: document.querySelector("#logoutBtn"),
+      pullCloudBtn: document.querySelector("#pullCloudBtn"),
+      pushCloudBtn: document.querySelector("#pushCloudBtn"),
       manageBtn: document.querySelector("#manageBtn"),
       manageDialog: document.querySelector("#manageDialog"),
       bulkNames: document.querySelector("#bulkNames"),
@@ -802,6 +894,27 @@
     };
 
     render();
+    initCloud();
+
+    els.loginBtn.addEventListener("click", async () => {
+      await signIn();
+    });
+
+    els.signupBtn.addEventListener("click", async () => {
+      await signUp();
+    });
+
+    els.logoutBtn.addEventListener("click", async () => {
+      await supabaseClient.auth.signOut();
+    });
+
+    els.pullCloudBtn.addEventListener("click", async () => {
+      await loadCloudData(true);
+    });
+
+    els.pushCloudBtn.addEventListener("click", async () => {
+      await saveCloudNow("已上传到云端");
+    });
 
     els.manageBtn.addEventListener("click", () => {
       renderStudentTable();
@@ -943,6 +1056,182 @@
 
     function persist() {
       localStorage.setItem(storeKey, JSON.stringify(state));
+      if (currentUser && !isApplyingCloud) scheduleCloudSave();
+    }
+
+    async function initCloud() {
+      setCloudStatus("正在检查登录状态...");
+      const { data } = await supabaseClient.auth.getSession();
+      currentUser = data.session?.user || null;
+      renderCloudAuth();
+      if (currentUser) {
+        await loadCloudData(false);
+      } else {
+        setCloudStatus("未登录时数据只保存在当前设备");
+      }
+      supabaseClient.auth.onAuthStateChange(async (_event, session) => {
+        currentUser = session?.user || null;
+        renderCloudAuth();
+        if (currentUser) {
+          await loadCloudData(false);
+        } else {
+          setCloudStatus("已退出，当前数据只保存在本设备");
+        }
+      });
+    }
+
+    async function signIn() {
+      const email = els.emailInput.value.trim();
+      const password = els.passwordInput.value;
+      if (!email || !password) {
+        setCloudStatus("请输入邮箱和密码");
+        return;
+      }
+      setCloudStatus("正在登录...");
+      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) setCloudStatus(`登录失败：${error.message}`);
+    }
+
+    async function signUp() {
+      const email = els.emailInput.value.trim();
+      const password = els.passwordInput.value;
+      if (!email || password.length < 6) {
+        setCloudStatus("请输入邮箱，密码至少 6 位");
+        return;
+      }
+      setCloudStatus("正在注册...");
+      const { data, error } = await supabaseClient.auth.signUp({ email, password });
+      if (error) {
+        setCloudStatus(`注册失败：${error.message}`);
+      } else if (!data.session) {
+        setCloudStatus("注册成功，请先到邮箱确认后再登录");
+      } else {
+        setCloudStatus("注册成功，正在读取云端数据...");
+      }
+    }
+
+    function renderCloudAuth() {
+      const loggedIn = Boolean(currentUser);
+      els.authGrid.classList.toggle("hidden", loggedIn);
+      els.cloudActions.classList.toggle("hidden", !loggedIn);
+      if (loggedIn) {
+        setCloudStatus(`已登录：${currentUser.email || currentUser.id}`);
+      }
+    }
+
+    async function loadCloudData(showDone) {
+      if (!currentUser) return;
+      setCloudStatus("正在从云端读取...");
+      const { data: students, error: studentError } = await supabaseClient
+        .from("students")
+        .select("id,name,sort_order,created_at")
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true });
+      if (studentError) {
+        setCloudStatus(`读取学生失败：${studentError.message}`);
+        return;
+      }
+      const { data: records, error: recordError } = await supabaseClient
+        .from("score_records")
+        .select("id,student_id,points,reason,happened_at,created_at")
+        .order("happened_at", { ascending: true });
+      if (recordError) {
+        setCloudStatus(`读取记录失败：${recordError.message}`);
+        return;
+      }
+      const cloudIsEmpty = !(students || []).length && !(records || []).length;
+      const localHasData = state.students.length || state.records.length;
+      if (cloudIsEmpty && localHasData) {
+        setCloudStatus("云端暂无数据，已保留本地数据；需要同步时点“上传到云端”");
+        return;
+      }
+      isApplyingCloud = true;
+      state.students = (students || []).map(student => ({
+        id: student.id,
+        name: student.name,
+        createdAt: student.created_at
+      }));
+      state.records = (records || []).map(record => ({
+        id: record.id,
+        studentId: record.student_id,
+        points: record.points,
+        reason: record.reason,
+        happenedAt: record.happened_at
+      }));
+      selectedId = state.students[0]?.id || "";
+      localStorage.setItem(storeKey, JSON.stringify(state));
+      isApplyingCloud = false;
+      render();
+      setCloudStatus(showDone ? "已从云端读取最新数据" : `已登录：${currentUser.email || currentUser.id}`);
+    }
+
+    function scheduleCloudSave() {
+      clearTimeout(syncTimer);
+      setCloudStatus("本地已修改，准备同步云端...");
+      syncTimer = setTimeout(() => {
+        saveCloudNow("已同步到云端");
+      }, 900);
+    }
+
+    async function saveCloudNow(doneText) {
+      if (!currentUser) return;
+      clearTimeout(syncTimer);
+      setCloudStatus("正在同步到云端...");
+      const uid = currentUser.id;
+      const { error: deleteRecordsError } = await supabaseClient
+        .from("score_records")
+        .delete()
+        .eq("user_id", uid);
+      if (deleteRecordsError) {
+        setCloudStatus(`同步失败：${deleteRecordsError.message}`);
+        return;
+      }
+      const { error: deleteStudentsError } = await supabaseClient
+        .from("students")
+        .delete()
+        .eq("user_id", uid);
+      if (deleteStudentsError) {
+        setCloudStatus(`同步失败：${deleteStudentsError.message}`);
+        return;
+      }
+      const students = state.students.map((student, index) => ({
+        id: student.id,
+        user_id: uid,
+        name: student.name,
+        sort_order: index,
+        created_at: student.createdAt || new Date().toISOString()
+      }));
+      if (students.length) {
+        const { error } = await supabaseClient.from("students").insert(students);
+        if (error) {
+          setCloudStatus(`同步学生失败：${error.message}`);
+          return;
+        }
+      }
+      const validStudentIds = new Set(state.students.map(student => student.id));
+      const records = state.records
+        .filter(record => validStudentIds.has(record.studentId))
+        .map(record => ({
+          id: record.id,
+          user_id: uid,
+          student_id: record.studentId,
+          points: Number(record.points),
+          reason: record.reason,
+          happened_at: record.happenedAt,
+          created_at: record.createdAt || new Date().toISOString()
+        }));
+      if (records.length) {
+        const { error } = await supabaseClient.from("score_records").insert(records);
+        if (error) {
+          setCloudStatus(`同步记录失败：${error.message}`);
+          return;
+        }
+      }
+      setCloudStatus(doneText);
+    }
+
+    function setCloudStatus(text) {
+      els.cloudStatus.textContent = text;
     }
 
     function render() {
