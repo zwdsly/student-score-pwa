@@ -823,7 +823,7 @@
       background: #fff;
       display: grid;
       place-items: center;
-      font-weight: 900;
+      font-size: 18px;
     }
 
     .tool-square.active {
@@ -914,20 +914,16 @@
 
     .score-meter {
       display: grid;
-      gap: 5px;
-    }
-
-    .meter-top {
-      display: flex;
-      justify-content: space-between;
+      grid-template-columns: minmax(0, 1fr) 48px;
       gap: 8px;
-      font-size: 12px;
-      color: var(--muted);
+      align-items: center;
     }
 
     .meter-value {
       font-weight: 900;
       color: var(--muted);
+      text-align: right;
+      font-size: 13px;
     }
 
     .meter-value.good { color: var(--good); }
@@ -1098,7 +1094,7 @@
         </div>
         <div class="roster-head">
           <div class="roster-title">
-            <button class="tool-square" id="manageSelectBtn" type="button" title="批量选择">扳手</button>
+            <button class="tool-square" id="manageSelectBtn" type="button" title="编辑/批量选择">✒️</button>
             <strong>学生名单</strong>
             <span id="studentCount">0 人</span>
           </div>
@@ -1741,13 +1737,10 @@
           ${manageSelectMode ? `<input class="manage-check" type="checkbox" aria-label="选择学生"${selectedManageIds.has(student.id) ? " checked" : ""}>` : ""}
           <input value="${escapeHtml(student.name)}" aria-label="姓名">
           <div class="score-meter">
-            <div class="meter-top">
-              <span>总分</span>
-              <span class="meter-value ${total > 0 ? "good" : total < 0 ? "bad" : ""}">${formatPoints(total)}</span>
-            </div>
             <div class="meter-track">
               <div class="meter-fill ${total > 0 ? "positive" : total < 0 ? "negative" : ""}" style="--meter-width:${meterWidth(total)}%"></div>
             </div>
+            <span class="meter-value ${total > 0 ? "good" : total < 0 ? "bad" : ""}">${formatPoints(total)}</span>
           </div>
         `;
         if (manageSelectMode) {
