@@ -728,7 +728,7 @@
         <div class="cloud-head">
           <div>
             <div class="cloud-title">云端账号</div>
-            <div class="cloud-status" id="cloudStatus">未登录时数据只保存在当前设备</div>
+            <div class="cloud-status" id="cloudStatus">请输入管理员分配的账号密码</div>
           </div>
           <div class="cloud-actions hidden" id="cloudActions">
             <button class="btn" id="pullCloudBtn" type="button">从云端读取</button>
@@ -738,53 +738,54 @@
         </div>
         <div class="auth-grid" id="authGrid">
           <input id="emailInput" type="email" placeholder="邮箱">
-          <input id="passwordInput" type="password" placeholder="密码，至少 6 位">
+          <input id="passwordInput" type="password" placeholder="密码">
           <button class="btn primary" id="loginBtn" type="button">登录</button>
-          <button class="btn" id="signupBtn" type="button">注册</button>
         </div>
       </section>
 
-      <div class="top-actions">
-        <button class="btn primary" id="manageBtn">管理学生</button>
-        <label class="btn file-btn">导入
-          <input id="importDataInput" type="file" accept=".json,application/json">
-        </label>
-        <button class="btn" id="exportDataBtn">导出</button>
-        <button class="btn danger" id="resetBtn">复位</button>
-        <button class="btn" id="csvBtn">.csv</button>
-      </div>
-
-      <input class="search" id="studentSearch" type="search" placeholder="输入学生姓名，快速定位" autocomplete="off">
-      <div class="student-strip" id="studentStrip"></div>
-
-      <section class="student-card" id="studentCard"></section>
-
-      <section>
-        <div class="tabs">
-          <button class="tab active" data-tab="logs">日志记录</button>
-          <button class="tab" data-tab="share">分享</button>
+      <div id="appMain" class="hidden">
+        <div class="top-actions">
+          <button class="btn primary" id="manageBtn">管理学生</button>
+          <label class="btn file-btn">导入
+            <input id="importDataInput" type="file" accept=".json,application/json">
+          </label>
+          <button class="btn" id="exportDataBtn">导出</button>
+          <button class="btn danger" id="resetBtn">复位</button>
+          <button class="btn" id="csvBtn">.csv</button>
         </div>
-        <div class="tab-body" id="logsPane">
-          <div class="record-list" id="recordList"></div>
-        </div>
-        <div class="tab-body hidden" id="sharePane">
-          <div class="share-card" id="shareSummary"></div>
-          <div class="share-tools">
-            <div class="field">
-              <label for="shareRange">记录范围</label>
-              <select id="shareRange">
-                <option value="week">本周</option>
-                <option value="month">本月</option>
-                <option value="all">所有记录</option>
-              </select>
-            </div>
-            <div></div>
-            <button class="btn primary" id="copyShareBtn">复制分享</button>
+
+        <input class="search" id="studentSearch" type="search" placeholder="输入学生姓名，快速定位" autocomplete="off">
+        <div class="student-strip" id="studentStrip"></div>
+
+        <section class="student-card" id="studentCard"></section>
+
+        <section>
+          <div class="tabs">
+            <button class="tab active" data-tab="logs">日志记录</button>
+            <button class="tab" data-tab="share">分享</button>
           </div>
-          <textarea class="share-output" id="shareOutput" readonly></textarea>
-          <p class="share-hint">分享内容会自动包含当前总分和加减分明细，可直接复制发给家长。</p>
-        </div>
-      </section>
+          <div class="tab-body" id="logsPane">
+            <div class="record-list" id="recordList"></div>
+          </div>
+          <div class="tab-body hidden" id="sharePane">
+            <div class="share-card" id="shareSummary"></div>
+            <div class="share-tools">
+              <div class="field">
+                <label for="shareRange">记录范围</label>
+                <select id="shareRange">
+                  <option value="week">本周</option>
+                  <option value="month">本月</option>
+                  <option value="all">所有记录</option>
+                </select>
+              </div>
+              <div></div>
+              <button class="btn primary" id="copyShareBtn">复制分享</button>
+            </div>
+            <textarea class="share-output" id="shareOutput" readonly></textarea>
+            <p class="share-hint">分享内容会自动包含当前总分和加减分明细，可直接复制发给家长。</p>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 
@@ -856,13 +857,13 @@
     let isApplyingCloud = false;
 
     const els = {
+      appMain: document.querySelector("#appMain"),
       cloudStatus: document.querySelector("#cloudStatus"),
       authGrid: document.querySelector("#authGrid"),
       cloudActions: document.querySelector("#cloudActions"),
       emailInput: document.querySelector("#emailInput"),
       passwordInput: document.querySelector("#passwordInput"),
       loginBtn: document.querySelector("#loginBtn"),
-      signupBtn: document.querySelector("#signupBtn"),
       logoutBtn: document.querySelector("#logoutBtn"),
       pullCloudBtn: document.querySelector("#pullCloudBtn"),
       pushCloudBtn: document.querySelector("#pushCloudBtn"),
@@ -898,10 +899,6 @@
 
     els.loginBtn.addEventListener("click", async () => {
       await signIn();
-    });
-
-    els.signupBtn.addEventListener("click", async () => {
-      await signUp();
     });
 
     els.logoutBtn.addEventListener("click", async () => {
@@ -1067,7 +1064,7 @@
       if (currentUser) {
         await loadCloudData(false);
       } else {
-        setCloudStatus("未登录时数据只保存在当前设备");
+        setCloudStatus("请输入管理员分配的账号密码");
       }
       supabaseClient.auth.onAuthStateChange(async (_event, session) => {
         currentUser = session?.user || null;
@@ -1075,7 +1072,7 @@
         if (currentUser) {
           await loadCloudData(false);
         } else {
-          setCloudStatus("已退出，当前数据只保存在本设备");
+          setCloudStatus("已退出，请使用管理员分配的账号登录");
         }
       });
     }
@@ -1092,30 +1089,15 @@
       if (error) setCloudStatus(`登录失败：${error.message}`);
     }
 
-    async function signUp() {
-      const email = els.emailInput.value.trim();
-      const password = els.passwordInput.value;
-      if (!email || password.length < 6) {
-        setCloudStatus("请输入邮箱，密码至少 6 位");
-        return;
-      }
-      setCloudStatus("正在注册...");
-      const { data, error } = await supabaseClient.auth.signUp({ email, password });
-      if (error) {
-        setCloudStatus(`注册失败：${error.message}`);
-      } else if (!data.session) {
-        setCloudStatus("注册成功，请先到邮箱确认后再登录");
-      } else {
-        setCloudStatus("注册成功，正在读取云端数据...");
-      }
-    }
-
     function renderCloudAuth() {
       const loggedIn = Boolean(currentUser);
       els.authGrid.classList.toggle("hidden", loggedIn);
       els.cloudActions.classList.toggle("hidden", !loggedIn);
+      els.appMain.classList.toggle("hidden", !loggedIn);
       if (loggedIn) {
         setCloudStatus(`已登录：${currentUser.email || currentUser.id}`);
+      } else {
+        setCloudStatus("请输入管理员分配的账号密码");
       }
     }
 
