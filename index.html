@@ -1,0 +1,1320 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>学生管理系统</title>
+  <meta name="theme-color" content="#1570ef">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="学生加减分">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #182230;
+      --muted: #667085;
+      --line: #d0d5dd;
+      --soft: #f2f4f7;
+      --panel: #ffffff;
+      --accent: #1570ef;
+      --accent-weak: #eff8ff;
+      --good: #14804a;
+      --bad: #b42318;
+      --shadow: 0 10px 30px rgba(16, 24, 40, .08);
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: #eef2f6;
+      color: var(--ink);
+    }
+
+    button,
+    input,
+    textarea,
+    select {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: 0;
+    }
+
+    .app {
+      width: min(1120px, 100%);
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .shell {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 14px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      min-height: 42px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      padding: 0 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn.danger {
+      color: var(--bad);
+    }
+
+    .btn:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .file-btn {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .file-btn input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .search {
+      width: 100%;
+      min-height: 66px;
+      border: 2px solid #84caff;
+      border-radius: 8px;
+      padding: 0 18px;
+      font-size: 21px;
+      font-weight: 800;
+      text-align: center;
+      outline: none;
+      background: linear-gradient(180deg, #ffffff 0%, #f5fbff 100%);
+      box-shadow: 0 8px 22px rgba(21, 112, 239, .12);
+    }
+
+    .search:focus,
+    .field input:focus,
+    .field textarea:focus,
+    .field select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(21, 112, 239, .13);
+    }
+
+    .search:focus {
+      box-shadow: 0 0 0 4px rgba(21, 112, 239, .18), 0 12px 28px rgba(21, 112, 239, .16);
+    }
+
+    .student-strip {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 8px 2px 12px;
+      scroll-snap-type: x proximity;
+    }
+
+    .student-chip {
+      flex: 0 0 auto;
+      min-width: 82px;
+      max-width: 150px;
+      min-height: 44px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 6px 10px;
+      scroll-snap-align: start;
+      display: grid;
+      align-content: center;
+      text-align: center;
+    }
+
+    .student-chip.active {
+      border-color: var(--accent);
+      background: var(--accent-weak);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    .chip-name {
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chip-score {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
+    .student-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      display: grid;
+      gap: 14px;
+      background: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%);
+    }
+
+    .student-head {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .student-name {
+      min-height: 76px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 12px 14px;
+      display: grid;
+      align-content: center;
+      gap: 4px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 30px;
+      letter-spacing: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .student-sub {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .total {
+      min-width: 128px;
+      min-height: 76px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #eff8ff 0%, #ffffff 100%);
+      padding: 9px 12px;
+      text-align: center;
+      border: 1px solid #b2ddff;
+      display: grid;
+      align-content: center;
+    }
+
+    .total strong {
+      display: block;
+      font-size: 34px;
+      line-height: 1;
+      color: var(--accent);
+    }
+
+    .total span {
+      display: block;
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .score-picker {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .score-row {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(44px, 1fr));
+      gap: 10px;
+    }
+
+    .point-btn {
+      min-height: 44px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #fff;
+      font-weight: 800;
+    }
+
+    .point-btn.minus {
+      color: var(--bad);
+      background: #fff5f3;
+    }
+
+    .point-btn.add {
+      color: var(--good);
+      background: #f0fdf4;
+    }
+
+    .point-btn.active {
+      border-color: currentColor;
+      box-shadow: inset 0 0 0 1px currentColor;
+    }
+
+    .record-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 240px) auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .field {
+      min-width: 0;
+    }
+
+    .field label {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+
+    .field input,
+    .field textarea,
+    .field select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      padding: 10px 11px;
+      outline: none;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    input[type="datetime-local"] {
+      appearance: none;
+      -webkit-appearance: none;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .field textarea {
+      min-height: 92px;
+      resize: vertical;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 1px solid var(--line);
+      border-radius: 8px 8px 0 0;
+      overflow: hidden;
+    }
+
+    .tab {
+      min-height: 48px;
+      background: #fff;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      font-weight: 800;
+    }
+
+    .tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: #f8fbff;
+    }
+
+    .tab-body {
+      border: 1px solid var(--line);
+      border-top: 0;
+      border-radius: 0 0 8px 8px;
+      padding: 12px;
+      min-height: 220px;
+    }
+
+    .record-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .record {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      align-items: start;
+    }
+
+    .record-points {
+      min-width: 46px;
+      height: 34px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+    }
+
+    .record-points.add {
+      background: #ecfdf3;
+      color: var(--good);
+    }
+
+    .record-points.minus {
+      background: #fff5f3;
+      color: var(--bad);
+    }
+
+    .record-main strong,
+    .record-main span {
+      display: block;
+    }
+
+    .record-main strong {
+      overflow-wrap: anywhere;
+    }
+
+    .record-main span {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--bad);
+      font-size: 18px;
+    }
+
+    .share-tools {
+      display: grid;
+      grid-template-columns: 180px 1fr auto;
+      gap: 10px;
+      align-items: end;
+      margin-bottom: 10px;
+    }
+
+    .share-card {
+      border: 1px solid #b2ddff;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #f5fbff 0%, #ffffff 100%);
+      padding: 12px;
+      margin-bottom: 10px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .share-card strong {
+      display: block;
+      font-size: 20px;
+      overflow-wrap: anywhere;
+    }
+
+    .share-card span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 4px;
+    }
+
+    .share-total {
+      min-width: 80px;
+      height: 58px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid #b2ddff;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--accent);
+    }
+
+    .share-output {
+      width: 100%;
+      min-height: 220px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      line-height: 1.8;
+      resize: vertical;
+      background: #ffffff;
+      color: var(--ink);
+    }
+
+    .share-hint {
+      color: var(--muted);
+      font-size: 13px;
+      margin: 8px 0 0;
+    }
+
+    .empty {
+      color: var(--muted);
+      text-align: center;
+      padding: 24px 8px;
+      line-height: 1.7;
+    }
+
+    dialog {
+      width: min(720px, calc(100vw - 18px));
+      max-height: calc(100dvh - 18px);
+      border: 0;
+      border-radius: 8px;
+      padding: 0;
+      box-shadow: 0 24px 70px rgba(16, 24, 40, .25);
+      overflow: hidden;
+    }
+
+    dialog::backdrop {
+      background: rgba(16, 24, 40, .45);
+    }
+
+    dialog form {
+      max-height: calc(100dvh - 18px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal-head {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+      flex: 0 0 auto;
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 24px;
+    }
+
+    .modal-subtitle {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .modal-body {
+      padding: 16px 20px 20px;
+      display: grid;
+      gap: 12px;
+      overflow: auto;
+      min-height: 0;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .manage-panel {
+      border: 1px solid #d0d5dd;
+      border-radius: 8px;
+      background: #fbfcff;
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .manage-panel textarea {
+      min-height: 118px;
+      background: #fff;
+    }
+
+    .manage-tools {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .roster-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 2px;
+    }
+
+    .roster-head strong {
+      font-size: 16px;
+    }
+
+    .roster-head span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .manage-status {
+      min-height: 20px;
+      color: var(--good);
+      font-size: 13px;
+    }
+
+    .student-manage-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .manage-row {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 8px;
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .row-index {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--soft);
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .manage-row input {
+      width: 100%;
+      height: 40px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 0 10px;
+      background: #f8fafc;
+      outline: none;
+    }
+
+    .manage-row input:focus {
+      border-color: var(--accent);
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(21, 112, 239, .13);
+    }
+
+    .delete-student {
+      min-width: 72px;
+      height: 40px;
+      border-radius: 8px;
+      border: 1px solid #fecdca;
+      color: var(--bad);
+      background: #fff5f3;
+      padding: 0 12px;
+    }
+
+    .hidden,
+    .file-hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 820px) {
+      .app { padding: 8px; }
+      .shell { padding: 10px; }
+      .top-actions { display: grid; grid-template-columns: repeat(3, 1fr); }
+      .btn { padding: 0 8px; min-width: 0; }
+      .student-head { grid-template-columns: 1fr; }
+      .total { width: 100%; min-width: 0; }
+      .score-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .record-form,
+      .share-tools,
+      .manage-tools { grid-template-columns: 1fr; }
+      h1 { font-size: 24px; }
+      .search { min-height: 60px; font-size: 19px; }
+      .modal-head { padding: 14px 14px; }
+      .modal-body { padding: 12px 14px 16px; }
+      .manage-row { grid-template-columns: 28px minmax(0, 1fr) auto; padding: 7px; }
+      .row-index { width: 28px; height: 32px; }
+      .delete-student { min-width: 58px; padding: 0 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="shell">
+      <div class="top-actions">
+        <button class="btn primary" id="manageBtn">管理学生</button>
+        <label class="btn file-btn">导入
+          <input id="importDataInput" type="file" accept=".json,application/json">
+        </label>
+        <button class="btn" id="exportDataBtn">导出</button>
+        <button class="btn danger" id="resetBtn">复位</button>
+        <button class="btn" id="csvBtn">.csv</button>
+      </div>
+
+      <input class="search" id="studentSearch" type="search" placeholder="输入学生姓名，快速定位" autocomplete="off">
+      <div class="student-strip" id="studentStrip"></div>
+
+      <section class="student-card" id="studentCard"></section>
+
+      <section>
+        <div class="tabs">
+          <button class="tab active" data-tab="logs">日志记录</button>
+          <button class="tab" data-tab="share">分享</button>
+        </div>
+        <div class="tab-body" id="logsPane">
+          <div class="record-list" id="recordList"></div>
+        </div>
+        <div class="tab-body hidden" id="sharePane">
+          <div class="share-card" id="shareSummary"></div>
+          <div class="share-tools">
+            <div class="field">
+              <label for="shareRange">记录范围</label>
+              <select id="shareRange">
+                <option value="week">本周</option>
+                <option value="month">本月</option>
+                <option value="all">所有记录</option>
+              </select>
+            </div>
+            <div></div>
+            <button class="btn primary" id="copyShareBtn">复制分享</button>
+          </div>
+          <textarea class="share-output" id="shareOutput" readonly></textarea>
+          <p class="share-hint">分享内容会自动包含当前总分和加减分明细，可直接复制发给家长。</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <dialog id="manageDialog">
+    <form method="dialog">
+      <div class="modal-head">
+        <div>
+          <h2>管理学生</h2>
+          <p class="modal-subtitle">批量添加、导入名单、编辑或删除学生</p>
+        </div>
+        <button class="icon-btn" value="cancel" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="manage-panel">
+          <div class="field">
+            <label for="bulkNames">批量增加学生</label>
+            <textarea id="bulkNames" placeholder="一行一个名字"></textarea>
+          </div>
+          <div class="manage-tools">
+            <label class="btn file-btn">导入 txt 名单
+              <input id="txtInput" type="file" accept=".txt,text/plain">
+            </label>
+            <button class="btn primary" id="addBulkBtn" type="button">添加名单</button>
+          </div>
+        </div>
+        <div class="roster-head">
+          <strong>学生名单</strong>
+          <span id="studentCount">0 人</span>
+        </div>
+        <div class="manage-status" id="manageStatus"></div>
+        <div class="student-manage-list" id="studentTable"></div>
+        <div class="modal-actions">
+          <button class="btn" value="cancel">完成</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="resetDialog">
+    <form method="dialog">
+      <div class="modal-head">
+        <h2>确认复位</h2>
+        <button class="icon-btn" value="cancel" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0;line-height:1.7;color:var(--muted)">复位会保留学生名单，但会删除所有加减分日志，并把所有学生总分归零。</p>
+        <div class="modal-actions">
+          <button class="btn" value="cancel">取消</button>
+          <button class="btn danger" id="confirmResetBtn" type="button">确认复位</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const storeKey = "student-score-manager-v2";
+    const negativePoints = [-1, -2, -3, -4, -5, -10];
+    const positivePoints = [1, 2, 3, 4, 5, 10];
+    const state = loadState();
+    let selectedId = state.students[0]?.id || "";
+    let selectedPoints = -1;
+    let activeTab = "logs";
+
+    const els = {
+      manageBtn: document.querySelector("#manageBtn"),
+      manageDialog: document.querySelector("#manageDialog"),
+      bulkNames: document.querySelector("#bulkNames"),
+      txtInput: document.querySelector("#txtInput"),
+      addBulkBtn: document.querySelector("#addBulkBtn"),
+      studentTable: document.querySelector("#studentTable"),
+      studentCount: document.querySelector("#studentCount"),
+      manageStatus: document.querySelector("#manageStatus"),
+      importDataInput: document.querySelector("#importDataInput"),
+      exportDataBtn: document.querySelector("#exportDataBtn"),
+      resetBtn: document.querySelector("#resetBtn"),
+      resetDialog: document.querySelector("#resetDialog"),
+      confirmResetBtn: document.querySelector("#confirmResetBtn"),
+      csvBtn: document.querySelector("#csvBtn"),
+      studentSearch: document.querySelector("#studentSearch"),
+      studentStrip: document.querySelector("#studentStrip"),
+      studentCard: document.querySelector("#studentCard"),
+      tabs: document.querySelectorAll(".tab"),
+      logsPane: document.querySelector("#logsPane"),
+      sharePane: document.querySelector("#sharePane"),
+      recordList: document.querySelector("#recordList"),
+      shareSummary: document.querySelector("#shareSummary"),
+      shareRange: document.querySelector("#shareRange"),
+      shareOutput: document.querySelector("#shareOutput"),
+      copyShareBtn: document.querySelector("#copyShareBtn")
+    };
+
+    render();
+
+    els.manageBtn.addEventListener("click", () => {
+      renderStudentTable();
+      els.manageDialog.showModal();
+      setTimeout(() => els.bulkNames.focus(), 60);
+    });
+
+    els.txtInput.addEventListener("change", async () => {
+      const file = els.txtInput.files[0];
+      if (!file) return;
+      els.bulkNames.value = await file.text();
+      els.txtInput.value = "";
+    });
+
+    els.addBulkBtn.addEventListener("click", () => {
+      const entries = parseStudentText(els.bulkNames.value);
+      if (!entries.length) {
+        alert("请粘贴或导入学生名单");
+        return;
+      }
+      let added = 0;
+      entries.forEach(entry => {
+        if (!state.students.some(student => student.name === entry.name)) {
+          state.students.push({
+            id: crypto.randomUUID(),
+            name: entry.name,
+            createdAt: new Date().toISOString()
+          });
+          added += 1;
+        }
+      });
+      if (!selectedId && state.students.length) selectedId = state.students[0].id;
+      els.bulkNames.value = "";
+      persist();
+      render();
+      renderStudentTable();
+      showManageStatus(`已添加 ${added} 名学生`);
+    });
+
+    els.studentSearch.addEventListener("input", () => {
+      const keyword = els.studentSearch.value.trim();
+      const match = state.students.find(student => student.name.includes(keyword));
+      if (keyword && match) selectedId = match.id;
+      renderStudentStrip();
+      renderStudentCard();
+      renderRecords();
+      renderShare();
+      requestAnimationFrame(scrollSelectedIntoView);
+    });
+
+    els.importDataInput.addEventListener("change", async () => {
+      const file = els.importDataInput.files[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (!Array.isArray(data.students) || !Array.isArray(data.records)) throw new Error("bad");
+        state.students = data.students.map(student => ({
+          id: student.id || crypto.randomUUID(),
+          name: String(student.name || "").trim(),
+          createdAt: student.createdAt || new Date().toISOString()
+        })).filter(student => student.name);
+        state.records = data.records.map(record => ({
+          id: record.id || crypto.randomUUID(),
+          studentId: record.studentId,
+          points: Number(record.points || 0),
+          reason: String(record.reason || ""),
+          happenedAt: record.happenedAt || new Date().toISOString()
+        })).filter(record => state.students.some(student => student.id === record.studentId));
+        selectedId = state.students[0]?.id || "";
+        persist();
+        render();
+      } catch {
+        alert("导入失败，请选择正确的数据 JSON 文件");
+      } finally {
+        els.importDataInput.value = "";
+      }
+    });
+
+    els.exportDataBtn.addEventListener("click", () => {
+      downloadFile(`学生加减分数据-${dateStamp()}.json`, JSON.stringify(state, null, 2), "application/json;charset=utf-8");
+    });
+
+    els.csvBtn.addEventListener("click", () => {
+      const rows = [["姓名", "当前总分", "记录时间", "分值", "原因"]];
+      state.students.forEach(student => {
+        const records = recordsFor(student.id);
+        if (!records.length) {
+          rows.push([student.name, totalFor(student.id), "", "", ""]);
+        } else {
+          records
+            .slice()
+            .sort((a, b) => new Date(a.happenedAt) - new Date(b.happenedAt))
+            .forEach(record => rows.push([
+              student.name,
+              totalFor(student.id),
+              formatDate(record.happenedAt),
+              record.points,
+              record.reason
+            ]));
+        }
+      });
+      const csv = "\ufeff" + rows.map(row => row.map(csvCell).join(",")).join("\n");
+      downloadFile(`学生加减分表格-${dateStamp()}.csv`, csv, "text/csv;charset=utf-8");
+    });
+
+    els.resetBtn.addEventListener("click", () => {
+      els.resetDialog.showModal();
+    });
+
+    els.confirmResetBtn.addEventListener("click", () => {
+      state.records = [];
+      persist();
+      els.resetDialog.close();
+      render();
+    });
+
+    els.tabs.forEach(tab => {
+      tab.addEventListener("click", () => {
+        activeTab = tab.dataset.tab;
+        renderTabs();
+      });
+    });
+
+    els.shareRange.addEventListener("change", renderShare);
+
+    els.copyShareBtn.addEventListener("click", async () => {
+      await copyText(els.shareOutput.value);
+      els.copyShareBtn.textContent = "已复制";
+      setTimeout(() => els.copyShareBtn.textContent = "复制分享", 1100);
+    });
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storeKey));
+        if (saved && Array.isArray(saved.students) && Array.isArray(saved.records)) return saved;
+      } catch {}
+      return { students: [], records: [] };
+    }
+
+    function persist() {
+      localStorage.setItem(storeKey, JSON.stringify(state));
+    }
+
+    function render() {
+      if (!selectedId && state.students.length) selectedId = state.students[0].id;
+      if (selectedId && !state.students.some(student => student.id === selectedId)) {
+        selectedId = state.students[0]?.id || "";
+      }
+      renderStudentStrip();
+      renderStudentCard();
+      renderRecords();
+      renderShare();
+      renderTabs();
+    }
+
+    function renderStudentStrip() {
+      const keyword = els.studentSearch.value.trim();
+      const students = keyword
+        ? state.students.filter(student => student.name.includes(keyword))
+        : state.students;
+      els.studentStrip.innerHTML = "";
+      if (!students.length) {
+        els.studentStrip.innerHTML = `<div class="empty">暂无学生，点击“管理学生”批量添加</div>`;
+        return;
+      }
+      students.forEach(student => {
+        const button = document.createElement("button");
+        button.className = `student-chip${student.id === selectedId ? " active" : ""}`;
+        button.dataset.id = student.id;
+        button.innerHTML = `
+          <span class="chip-name">${escapeHtml(student.name)}</span>
+          <span class="chip-score">${formatPoints(totalFor(student.id))}</span>
+        `;
+        button.addEventListener("click", () => {
+          selectedId = student.id;
+          render();
+          requestAnimationFrame(scrollSelectedIntoView);
+        });
+        els.studentStrip.appendChild(button);
+      });
+    }
+
+    function renderStudentCard() {
+      const student = currentStudent();
+      if (!student) {
+        els.studentCard.innerHTML = `<div class="empty">请先管理学生并添加名单</div>`;
+        return;
+      }
+      els.studentCard.innerHTML = `
+        <div class="student-head">
+          <div class="student-name">
+            <h1>${escapeHtml(student.name)}</h1>
+            <span class="student-sub">${recordsFor(student.id).length} 条记录</span>
+          </div>
+          <div class="total">
+            <strong>${formatPoints(totalFor(student.id))}</strong>
+            <span>总分</span>
+          </div>
+        </div>
+        <div class="score-picker">
+          <div class="score-row">
+            ${negativePoints.map(pointButtonHtml).join("")}
+          </div>
+          <div class="score-row">
+            ${positivePoints.map(pointButtonHtml).join("")}
+          </div>
+        </div>
+        <form class="record-form" id="recordForm">
+          <div class="field">
+            <label for="reasonInput">输入原因</label>
+            <input id="reasonInput" placeholder="输入原因">
+          </div>
+          <div class="field">
+            <label for="timeInput">时间</label>
+            <input id="timeInput" type="datetime-local" value="${localDateValue(new Date())}">
+          </div>
+          <button class="btn primary" type="submit">保存记录</button>
+        </form>
+      `;
+
+      els.studentCard.querySelectorAll(".point-btn").forEach(button => {
+        button.addEventListener("click", () => {
+          selectedPoints = Number(button.dataset.points);
+          updatePointButtons();
+          setTimeout(() => els.studentCard.querySelector("#reasonInput")?.focus(), 20);
+        });
+      });
+
+      els.studentCard.querySelector("#recordForm").addEventListener("submit", event => {
+        event.preventDefault();
+        const reason = els.studentCard.querySelector("#reasonInput").value.trim();
+        const happenedAt = els.studentCard.querySelector("#timeInput").value;
+        if (!reason) {
+          alert("请输入加减分原因");
+          return;
+        }
+        if (!happenedAt) {
+          alert("请选择记录时间");
+          return;
+        }
+        state.records.push({
+          id: crypto.randomUUID(),
+          studentId: student.id,
+          points: selectedPoints,
+          reason,
+          happenedAt: new Date(happenedAt).toISOString()
+        });
+        persist();
+        render();
+      });
+    }
+
+    function pointButtonHtml(points) {
+      return `<button type="button" class="point-btn ${points > 0 ? "add" : "minus"}${points === selectedPoints ? " active" : ""}" data-points="${points}">${formatPoints(points)}</button>`;
+    }
+
+    function updatePointButtons() {
+      els.studentCard.querySelectorAll(".point-btn").forEach(button => {
+        button.classList.toggle("active", Number(button.dataset.points) === selectedPoints);
+      });
+    }
+
+    function renderRecords() {
+      const student = currentStudent();
+      const records = recordsFor(student?.id).slice().sort((a, b) => new Date(b.happenedAt) - new Date(a.happenedAt));
+      els.recordList.innerHTML = "";
+      if (!student) {
+        els.recordList.innerHTML = `<div class="empty">暂无学生</div>`;
+        return;
+      }
+      if (!records.length) {
+        els.recordList.innerHTML = `<div class="empty">暂无日志记录</div>`;
+        return;
+      }
+      records.forEach(record => {
+        const item = document.createElement("div");
+        item.className = "record";
+        item.innerHTML = `
+          <div class="record-points ${record.points > 0 ? "add" : "minus"}">${formatPoints(record.points)}</div>
+          <div class="record-main">
+            <strong>${escapeHtml(record.reason)}</strong>
+            <span>${formatDate(record.happenedAt)}</span>
+          </div>
+          <button class="icon-btn" aria-label="删除记录">×</button>
+        `;
+        item.querySelector("button").addEventListener("click", () => {
+          state.records = state.records.filter(current => current.id !== record.id);
+          persist();
+          render();
+        });
+        els.recordList.appendChild(item);
+      });
+    }
+
+    function renderTabs() {
+      els.tabs.forEach(tab => tab.classList.toggle("active", tab.dataset.tab === activeTab));
+      els.logsPane.classList.toggle("hidden", activeTab !== "logs");
+      els.sharePane.classList.toggle("hidden", activeTab !== "share");
+    }
+
+    function renderShare() {
+      const student = currentStudent();
+      if (!student) {
+        els.shareSummary.innerHTML = "";
+        els.shareOutput.value = "";
+        return;
+      }
+      const range = els.shareRange.value;
+      const records = recordsFor(student.id)
+        .filter(record => inRange(record.happenedAt, range))
+        .sort((a, b) => new Date(a.happenedAt) - new Date(b.happenedAt));
+      const total = totalFor(student.id);
+      els.shareSummary.innerHTML = `
+        <div>
+          <strong>${escapeHtml(student.name)}</strong>
+          <span>${rangeText(range)} · ${records.length} 条加减分明细</span>
+        </div>
+        <div class="share-total">${formatPoints(total)}</div>
+      `;
+      const lines = [
+        `学生：${student.name}`,
+        `当前总分：${formatPoints(total)}`,
+        `记录范围：${rangeText(range)}`,
+        ""
+      ];
+      if (!records.length) {
+        lines.push("本范围内暂无加减分明细。");
+      } else {
+        records.forEach(record => {
+          lines.push(`${formatDate(record.happenedAt)}  ${formatPoints(record.points)}  ${record.reason}`);
+        });
+      }
+      els.shareOutput.value = lines.join("\n");
+    }
+
+    function renderStudentTable() {
+      els.studentTable.innerHTML = "";
+      els.studentCount.textContent = `${state.students.length} 人`;
+      if (!state.students.length) {
+        els.studentTable.innerHTML = `<div class="empty">暂无学生，先在上方添加名单</div>`;
+        return;
+      }
+      state.students.forEach((student, index) => {
+        const row = document.createElement("div");
+        row.className = "manage-row";
+        row.innerHTML = `
+          <div class="row-index">${index + 1}</div>
+          <input value="${escapeHtml(student.name)}" aria-label="姓名">
+          <button class="delete-student" type="button">删除</button>
+        `;
+        row.querySelector("input").addEventListener("change", event => {
+          const nextName = event.target.value.trim();
+          if (!nextName) {
+            event.target.value = student.name;
+            return;
+          }
+          student.name = nextName;
+          persist();
+          render();
+        });
+        row.querySelector("button").addEventListener("click", event => {
+          if (event.currentTarget.dataset.confirmed !== "yes") {
+            event.currentTarget.dataset.confirmed = "yes";
+            event.currentTarget.textContent = "确认";
+            setTimeout(() => {
+              event.currentTarget.dataset.confirmed = "";
+              event.currentTarget.textContent = "删除";
+            }, 2500);
+            return;
+          }
+          state.students = state.students.filter(item => item.id !== student.id);
+          state.records = state.records.filter(record => record.studentId !== student.id);
+          selectedId = state.students[0]?.id || "";
+          persist();
+          render();
+          renderStudentTable();
+        });
+        els.studentTable.appendChild(row);
+      });
+    }
+
+    function showManageStatus(text) {
+      els.manageStatus.textContent = text;
+      setTimeout(() => {
+        if (els.manageStatus.textContent === text) els.manageStatus.textContent = "";
+      }, 1800);
+    }
+
+    function parseStudentText(text) {
+      return text
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(Boolean)
+        .map(line => {
+          const cleaned = line.replace(/[，,、\t]+/g, " ").replace(/\s+/g, " ");
+          const parts = cleaned.split(" ");
+          const name = parts.filter(part => part !== "男" && part !== "女").join("");
+          return { name };
+        })
+        .filter(entry => entry.name);
+    }
+
+    function currentStudent() {
+      return state.students.find(student => student.id === selectedId);
+    }
+
+    function recordsFor(studentId) {
+      return state.records.filter(record => record.studentId === studentId);
+    }
+
+    function totalFor(studentId) {
+      return recordsFor(studentId).reduce((sum, record) => sum + Number(record.points || 0), 0);
+    }
+
+    function inRange(value, range) {
+      if (range === "all") return true;
+      const date = new Date(value);
+      const now = new Date();
+      if (range === "month") {
+        return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+      }
+      const start = startOfWeek(now);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 7);
+      return date >= start && date < end;
+    }
+
+    function startOfWeek(date) {
+      const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      const day = start.getDay() || 7;
+      start.setDate(start.getDate() - day + 1);
+      start.setHours(0, 0, 0, 0);
+      return start;
+    }
+
+    function rangeText(range) {
+      if (range === "week") return "本周";
+      if (range === "month") return "本月";
+      return "所有记录";
+    }
+
+    function formatDate(value) {
+      const date = new Date(value);
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      const hour24 = date.getHours();
+      const minute = String(date.getMinutes()).padStart(2, "0");
+      const period = hour24 < 12 ? "上午" : "下午";
+      const hour12 = hour24 % 12 || 12;
+      const weekday = ["日", "一", "二", "三", "四", "五", "六"][date.getDay()];
+      return `${year}-${month}-${day}-${period} ${hour12}:${minute} 星期${weekday}`;
+    }
+
+    function localDateValue(date) {
+      const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+      return local.toISOString().slice(0, 16);
+    }
+
+    function formatPoints(points) {
+      return Number(points) > 0 ? `+${points}` : `${points}`;
+    }
+
+    function dateStamp() {
+      const date = new Date();
+      return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
+    }
+
+    function csvCell(value) {
+      return `"${String(value ?? "").replaceAll('"', '""')}"`;
+    }
+
+    function downloadFile(filename, content, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        els.shareOutput.focus();
+        els.shareOutput.select();
+        document.execCommand("copy");
+      }
+    }
+
+    function scrollSelectedIntoView() {
+      const active = els.studentStrip.querySelector(".student-chip.active");
+      active?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
