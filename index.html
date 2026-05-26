@@ -1122,42 +1122,28 @@
     async function loadCloudData(showDone) {
       if (!currentUser) return;
       setCloudStatus("正在从云端读取...");
-      const { data: students, error: studentError } = await supabaseClient
-        .from("students")
-        .select("id,name,sort_order,created_at")
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: true });
-      if (studentError) {
-        setCloudStatus(`读取学生失败：${studentError.message}`);
+      const { data, error } = await withTimeout(
+        supabaseClient
+          .from("user_score_data")
+          .select("data,updated_at")
+          .eq("user_id", currentUser.id)
+          .maybeSingle(),
+        12000
+      );
+      if (error) {
+        setCloudStatus(`读取云端失败：${error.message}`);
         return;
       }
-      const { data: records, error: recordError } = await supabaseClient
-        .from("score_records")
-        .select("id,student_id,points,reason,happened_at,created_at")
-        .order("happened_at", { ascending: true });
-      if (recordError) {
-        setCloudStatus(`读取记录失败：${recordError.message}`);
-        return;
-      }
-      const cloudIsEmpty = !(students || []).length && !(records || []).length;
+      const cloudState = normalizeCloudState(data?.data);
+      const cloudIsEmpty = !cloudState.students.length && !cloudState.records.length;
       const localHasData = state.students.length || state.records.length;
       if (cloudIsEmpty && localHasData) {
         setCloudStatus("云端暂无数据，已保留本地数据；需要同步时点“上传到云端”");
         return;
       }
       isApplyingCloud = true;
-      state.students = (students || []).map(student => ({
-        id: student.id,
-        name: student.name,
-        createdAt: student.created_at
-      }));
-      state.records = (records || []).map(record => ({
-        id: record.id,
-        studentId: record.student_id,
-        points: record.points,
-        reason: record.reason,
-        happenedAt: record.happened_at
-      }));
+      state.students = cloudState.students;
+      state.records = cloudState.records;
       selectedId = state.students[0]?.id || "";
       localStorage.setItem(storeKey, JSON.stringify(state));
       isApplyingCloud = false;
@@ -1177,61 +1163,66 @@
       if (!currentUser) return;
       clearTimeout(syncTimer);
       setCloudStatus("正在同步到云端...");
-      const uid = currentUser.id;
-      const { error: deleteRecordsError } = await supabaseClient
-        .from("score_records")
-        .delete()
-        .eq("user_id", uid);
-      if (deleteRecordsError) {
-        setCloudStatus(`同步失败：${deleteRecordsError.message}`);
+      const payload = normalizeCloudState(state);
+      const { error } = await withTimeout(
+        supabaseClient
+          .from("user_score_data")
+          .upsert({
+            user_id: currentUser.id,
+            data: payload,
+            updated_at: new Date().toISOString()
+          }, { onConflict: "user_id" }),
+        12000
+      );
+      if (error) {
+        setCloudStatus(`同步失败：${error.message}`);
         return;
-      }
-      const { error: deleteStudentsError } = await supabaseClient
-        .from("students")
-        .delete()
-        .eq("user_id", uid);
-      if (deleteStudentsError) {
-        setCloudStatus(`同步失败：${deleteStudentsError.message}`);
-        return;
-      }
-      const students = state.students.map((student, index) => ({
-        id: student.id,
-        user_id: uid,
-        name: student.name,
-        sort_order: index,
-        created_at: student.createdAt || new Date().toISOString()
-      }));
-      if (students.length) {
-        const { error } = await supabaseClient.from("students").insert(students);
-        if (error) {
-          setCloudStatus(`同步学生失败：${error.message}`);
-          return;
-        }
-      }
-      const validStudentIds = new Set(state.students.map(student => student.id));
-      const records = state.records
-        .filter(record => validStudentIds.has(record.studentId))
-        .map(record => ({
-          id: record.id,
-          user_id: uid,
-          student_id: record.studentId,
-          points: Number(record.points),
-          reason: record.reason,
-          happened_at: record.happenedAt,
-          created_at: record.createdAt || new Date().toISOString()
-        }));
-      if (records.length) {
-        const { error } = await supabaseClient.from("score_records").insert(records);
-        if (error) {
-          setCloudStatus(`同步记录失败：${error.message}`);
-          return;
-        }
       }
       setCloudStatus(doneText);
     }
 
     function setCloudStatus(text) {
       els.cloudStatus.textContent = text;
+    }
+
+    function normalizeCloudState(value) {
+      const source = value && typeof value === "object" ? value : {};
+      const students = Array.isArray(source.students) ? source.students : [];
+      const records = Array.isArray(source.records) ? source.records : [];
+      const studentIds = new Set();
+      const normalizedStudents = students
+        .map(student => ({
+          id: student.id || crypto.randomUUID(),
+          name: String(student.name || "").trim(),
+          createdAt: student.createdAt || student.created_at || new Date().toISOString()
+        }))
+        .filter(student => {
+          if (!student.name || studentIds.has(student.id)) return false;
+          studentIds.add(student.id);
+          return true;
+        });
+      const normalizedRecords = records
+        .map(record => ({
+          id: record.id || crypto.randomUUID(),
+          studentId: record.studentId || record.student_id,
+          points: Number(record.points || 0),
+          reason: String(record.reason || ""),
+          happenedAt: record.happenedAt || record.happened_at || new Date().toISOString()
+        }))
+        .filter(record => studentIds.has(record.studentId) && record.points !== 0 && record.reason);
+      return { students: normalizedStudents, records: normalizedRecords };
+    }
+
+    function withTimeout(promise, ms) {
+      return Promise.race([
+        promise,
+        new Promise(resolve => {
+          setTimeout(() => resolve({
+            data: null,
+            error: { message: "请求超时，请检查网络或 Supabase 表是否已创建" }
+          }), ms);
+        })
+      ]);
     }
 
     function render() {
