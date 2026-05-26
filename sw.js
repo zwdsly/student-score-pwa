@@ -1,4 +1,4 @@
-const CACHE_NAME = "student-score-pwa-v4";
+const CACHE_NAME = "student-score-pwa-v5";
 const ASSETS = [
   "./",
   "./index.html",
